@@ -1,0 +1,67 @@
+# The design (layouts, styles, scripts) comes from the Academic Pages template,
+# pinned to the version this site was already using. It is not copied here.
+remote_theme: academicpages/academicpages.github.io@2f67ec160195fdac529325caced82f6f8db83300
+
+# Site
+locale: "pt-BR"            # language of the interface labels; "en-US" for English
+site_theme: "default"
+title: "Guilherme Ferreira"
+title_separator: "-"
+name: "Guilherme Ferreira"
+description: "Mathematics student interested in Machine Learning and building things from first principles."
+url: "https://guilhermeferreira4.github.io"
+baseurl: ""
+repository: "guilhermeferreira4/guilhermeferreira4.github.io"
+
+# Sidebar
+author:
+  avatar: "profile.png"    # images/profile.png
+  name: "Guilherme Ferreira"
+  bio: "Mathematics student (graduating 2027). Building ML systems and LLMs from scratch."
+  location: "Brazil"
+  email: "guilherme.ferreira4@proton.me"
+  github: "guilhermeferreira4"
+  linkedin: "guilherme-martins-163415242"
+
+# Behaviour
+words_per_minute: 160
+future: true
+timezone: America/Sao_Paulo
+permalink: /:categories/:title/
+analytics:
+  provider: "false"
+
+defaults:
+  - scope: { path: "", type: posts }
+    values: { layout: single, author_profile: true, read_time: true, share: true, related: true }
+  - scope: { path: "", type: pages }
+    values: { layout: single, author_profile: true }
+
+# Build
+include: [_pages]
+markdown: kramdown
+kramdown:
+  input: GFM
+highlighter: rouge
+excerpt_separator: "\n\n"
+sass:
+  sass_dir: _sass
+  style: compressed
+plugins:
+  - jekyll-remote-theme
+  - jekyll-feed
+  - jekyll-gist
+  - jekyll-paginate
+  - jekyll-sitemap
+  - jekyll-redirect-from
+  - jemoji
+tag_archive:
+  type: liquid
+  path: /tags/
+category_archive:
+  type: liquid
+  path: /categories/
+compress_html:
+  clippings: all
+  ignore:
+    envs: development

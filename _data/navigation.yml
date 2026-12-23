@@ -1,0 +1,10 @@
+# Links in the header, in order.
+main:
+  - title: "Blog"
+    url: /year-archive/
+
+  - title: "Projects"
+    url: /portfolio/
+
+  - title: "About"
+    url: /
