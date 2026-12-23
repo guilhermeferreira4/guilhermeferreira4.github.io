@@ -1,6 +1,6 @@
 ---
 title: "Building an LLM from Scratch – Part 1: Tokenization & Embeddings"
-date: 2026-12-22
+date: 2026-12-23
 permalink: /posts/llm-from-scratch-part-1/
 tags:
   - llm
