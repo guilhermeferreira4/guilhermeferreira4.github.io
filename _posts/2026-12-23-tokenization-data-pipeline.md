@@ -58,7 +58,7 @@ $$
 E \in M_{|\mathcal{V}| \times d}(\mathbb{R})
 $$
 
-where $|\mathcal{V}|$ is the vocabulary size and $d$ is the embedding dimension. The embedding of the token with ID $t$ is simply row $t$ of $E$.
+where $$\lvert\mathcal{V}\rvert$$ is the vocabulary size and $$d$$ is the embedding dimension.
 
 ### Positional Embeddings
 
