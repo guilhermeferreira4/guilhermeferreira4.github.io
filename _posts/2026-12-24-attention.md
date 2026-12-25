@@ -228,3 +228,108 @@ tensor([[-0.6600,  1.3164,  1.3901],
         [-0.3678,  0.5943,  0.4817],
         [-0.3722,  0.4274,  0.5026]], grad_fn=<MmBackward0>)
 ```
+
+To keep things simple, I'm feeding it all the inputs at once, which you can think of as a single batch without the batch dimension.
+ 
+## Multi-head attention
+ 
+What we've implemented so far is known as **single-head attention**, because only one attention module is being used. **Multi-head attention** runs several of them in parallel, each with its own weights, so each head can pick up a different kind of relationship between the tokens.
+ 
+The paper defines it as:
+ 
+$$
+\operatorname{MultiHead}(Q, K, V) = \operatorname{Concat}(\text{head}_1, \ldots, \text{head}_h) W^O
+$$
+ 
+$$
+\text{head}_i = \operatorname{Attention}(Q W_i^Q, K W_i^K, V W_i^V)
+$$
+ 
+where $$h$$ is the number of heads and $$W^O$$ is one more trainable matrix, which mixes the results of the heads.
+ 
+### Stacking heads
+ 
+The most direct way to do it is to create several `CausalAttention` modules and concatenate their outputs (without $$W^O$$ for now):
+ 
+```python
+class MultiHeadAttentionWrapper(nn.Module):
+    def __init__(self, d_in, d_out, context_length, num_heads):
+        super().__init__()
+        self.heads = nn.ModuleList(
+            CausalAttention(d_in, d_out, context_length)
+            for _ in range(num_heads)
+        )
+ 
+    def forward(self, x):
+        return torch.cat([head(x) for head in self.heads], dim=-1)
+ 
+mh = MultiHeadAttentionWrapper(d_in=3, d_out=3, context_length=5, num_heads=2)
+print(mh(inputs))  # each row has size d_out * num_heads
+```
+ 
+```
+tensor([[-0.2829,  0.9528,  1.3291, -1.5754,  1.0424, -0.4345],
+        [-0.2745,  0.6889,  1.2757, -0.9704,  0.9750,  0.0480],
+        [-0.1888,  0.5836,  0.8151, -0.9338,  0.7513, -0.1216],
+        [-0.1563,  0.4064,  0.6817, -0.6032,  0.4980, -0.0619],
+        [-0.1406,  0.3499,  0.4886, -0.5025,  0.4445,  0.0049]],
+       grad_fn=<CatBackward0>)
+```
+ 
+<!--Note the `nn.ModuleList`: with a plain Python list, PyTorch wouldn't register the heads, and their weights would never be trained.-->
+ 
+### All heads at once
+ 
+The wrapper computes one head after the other. We can do better by computing all of them with the same matrix multiplications. Instead of giving each head its own matrices, we create big ones and split the result into `num_heads` pieces of size
+ 
+$$
+d_{\text{head}} = \frac{d_{\text{out}}}{\text{num\_heads}}
+$$
+ 
+So here `d_out` is the total size of the output, shared between the heads.
+ 
+The code below also handles batches, and uses a single linear layer to compute $$Q$$, $$K$$ and $$V$$ together:
+ 
+```python
+class MultiHeadAttention(nn.Module):
+    def __init__(self, d_in, d_out, context_length, num_heads, qkv_bias=False):
+        super().__init__()
+        assert d_out % num_heads == 0, 'd_out must be divisible by num_heads'
+ 
+        self.num_heads = num_heads
+        self.W_qkv = nn.Linear(d_in, 3 * d_out, bias=qkv_bias)  # Q, K and V, each of size d_out
+        self.out_proj = nn.Linear(d_out, d_out)                 # W_O
+        self.register_buffer(
+            'mask',
+            torch.triu(torch.ones(context_length, context_length, dtype=torch.bool), diagonal=1)
+        )
+ 
+    def forward(self, x):
+        batch_size, num_tokens, _ = x.shape
+        # (batch_size, context_length, 3*d_out) -> (batch_size, context_length, 3, num_heads, head_dim) -> (3, batch_size, num_heads, context_length, head_dim)
+        Q, K, V = self.W_qkv(x).view(batch_size, num_tokens, 3, self.num_heads, -1).permute(2, 0, 3, 1, 4)
+ 
+        scores = Q @ K.transpose(-2, -1) / K.shape[-1]**0.5
+        scores = scores.masked_fill(self.mask[:num_tokens, :num_tokens], -torch.inf)
+        context = torch.softmax(scores, dim=-1) @ V
+ 
+        # (batch_size, num_heads, context_length, head_dim) -> (batch_size, context_length, d_out)
+        return self.out_proj(context.transpose(1, 2).flatten(2))
+```
+ 
+Let's try it with a batch of 2 sequences of 5 tokens each:
+ 
+```python
+torch.manual_seed(0)
+ 
+batch_size, context_length, d_in, d_out = 2, 5, 3, 6
+ 
+batch = torch.randn(batch_size, context_length, d_in)
+mha = MultiHeadAttention(d_in, d_out, context_length, num_heads=3)
+context_vec = mha(batch)
+print(context_vec.shape)
+```
+ 
+```
+torch.Size([2, 5, 6])
+```
